@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pasta Super Tic-Tac-Toe</title>
+  <style>
+    /* ─── FONTS & RESET ─── */
+    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Lato:wght@400;700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ─── ROOT PALETTE (pasta / trattoria) ─── */
+    :root {
+      --bg:          #fdf6ec;        /* warm cream */
+      --surface:     #fff9f0;        /* lighter cream */
+      --border:      #c9a96e;        /* golden pasta */
+      --border-dark: #8b5e2f;        /* espresso brown */
+      --red:         #c0392b;        /* tomato red  (player 1) */
+      --red-soft:    #f5c6c2;
+      --green:       #2e7d32;        /* basil green (player 2) */
+      --green-soft:  #c8e6c9;
+      --gold:        #e8a020;        /* saffron highlight */
+      --gold-soft:   #fdedc1;
+      --text:        #3b2a14;        /* dark espresso */
+      --muted:       #9e7b50;
+      --won-p1:      #f7c5c0;        /* board won by player 1 */
+      --won-p2:      #c3dfc4;        /* board won by player 2 */
+      --active-bg:   #fef3d6;        /* active board highlight */
+      --cell-hover:  #fdeabd;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Lato', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 48px;
+    }
+
+    /* ─── HEADER ─── */
+    header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      color: var(--border-dark);
+      letter-spacing: 1px;
+      line-height: 1.1;
+    }
+
+    header h1 span { color: var(--red); }
+
+    header p.subtitle {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 4px;
+      font-style: italic;
+    }
+
+    /* ─── STATUS BAR ─── */
+    #status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 24px;
+      margin-bottom: 20px;
+      font-size: 1rem;
+      font-weight: 700;
+      min-width: 320px;
+      max-width: 600px;
+      width: 100%;
+      box-shadow: 0 2px 8px rgba(139,94,47,0.12);
+    }
+
+    #status-bar .piece { font-size: 1.5rem; line-height: 1; }
+
+    #status-text { flex: 1; text-align: center; }
+
+    /* ─── PLAYER INDICATORS ─── */
+    .player-strip {
+      display: flex;
+      justify-content: center;
+      gap: 32px;
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .player-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 14px;
+      border-radius: 20px;
+      border: 2px solid transparent;
+      transition: all 0.2s;
+    }
+
+    .player-badge.p1 { border-color: var(--red); color: var(--red); }
+    .player-badge.p2 { border-color: var(--green); color: var(--green); }
+    .player-badge.active { background: var(--gold-soft); border-color: var(--gold); color: var(--text); }
+    .player-badge .emoji { font-size: 1.3rem; }
+
+    /* ─── META BOARD (outer 3×3) ─── */
+    #meta-board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--border-dark);
+      border: 4px solid var(--border-dark);
+      border-radius: 10px;
+      padding: 6px;
+      box-shadow: 0 6px 24px rgba(139,94,47,0.25);
+    }
+
+    /* ─── SMALL BOARD ─── */
+    .small-board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+      background: var(--border);
+      border-radius: 6px;
+      padding: 4px;
+      position: relative;
+      transition: background 0.3s;
+    }
+
+    .small-board.active-board {
+      background: var(--gold);
+      box-shadow: 0 0 0 3px var(--gold), 0 0 16px rgba(232,160,32,0.5);
+    }
+
+    .small-board.won-p1 { background: var(--red); }
+    .small-board.won-p2 { background: var(--green); }
+    .small-board.drawn  { background: var(--muted); }
+
+    /* ─── CELLS ─── */
+    .cell {
+      aspect-ratio: 1;
+      background: var(--surface);
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(1rem, 2.5vw, 1.8rem);
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      user-select: none;
+      min-width: 28px;
+      min-height: 28px;
+    }
+
+    .cell:hover:not(.taken):not(.locked) {
+      background: var(--cell-hover);
+      transform: scale(1.08);
+    }
+
+    .cell.taken   { cursor: default; }
+    .cell.locked  { cursor: not-allowed; background: #f0e8db; opacity: 0.7; }
+    .cell.p1      { color: var(--red); }
+    .cell.p2      { color: var(--green); }
+
+    /* ─── WON BOARD OVERLAY ─── */
+    .board-won-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .small-board.won-p1 .board-won-overlay { background: rgba(192,57,43,0.55); }
+    .small-board.won-p2 .board-won-overlay { background: rgba(46,125,50,0.55); }
+    .small-board.drawn  .board-won-overlay { background: rgba(80,60,40,0.45); font-size: 2rem; }
+
+    /* ─── WINNER MODAL ─── */
+    #modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(30,15,5,0.65);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #modal-overlay.show { display: flex; }
+
+    #modal {
+      background: var(--surface);
+      border: 3px solid var(--border-dark);
+      border-radius: 16px;
+      padding: 36px 48px;
+      text-align: center;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+      max-width: 380px;
+      width: 90%;
+    }
+
+    #modal .trophy { font-size: 4rem; margin-bottom: 8px; }
+
+    #modal h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.7rem;
+      color: var(--border-dark);
+      margin-bottom: 6px;
+    }
+
+    #modal p { color: var(--muted); font-size: 1rem; margin-bottom: 24px; }
+
+    /* ─── BUTTONS ─── */
+    .btn {
+      background: var(--border-dark);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 28px;
+      font-family: 'Lato', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      letter-spacing: 0.5px;
+    }
+
+    .btn:hover { background: var(--border); transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn.secondary { background: transparent; color: var(--muted); border: 2px solid var(--border); margin-left: 10px; }
+    .btn.secondary:hover { background: var(--gold-soft); color: var(--text); border-color: var(--gold); }
+
+    /* ─── CONTROLS ─── */
+    #controls {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    /* ─── LEGEND ─── */
+    #legend {
+      margin-top: 22px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 20px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      max-width: 540px;
+      width: 100%;
+      text-align: center;
+      line-height: 1.7;
+    }
+
+    #legend strong { color: var(--text); }
+
+    /* ─── RESPONSIVE ─── */
+    @media (max-width: 520px) {
+      .cell { min-width: 22px; min-height: 22px; font-size: 0.85rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🍝 Pasta <span>Super</span> Tic-Tac-Toe 🍕</h1>
+  <p class="subtitle">Ultimate Tic-Tac-Toe — Trattoria Edition</p>
+</header>
+
+<div class="player-strip">
+  <div class="player-badge p1" id="badge-p1">
+    <span class="emoji">🍝</span> Spaghetti
+  </div>
+  <div class="player-badge p2" id="badge-p2">
+    <span class="emoji">🍕</span> Pizza
+  </div>
+</div>
+
+<div id="status-bar">
+  <span class="piece" id="status-piece">🍝</span>
+  <span id="status-text">Spaghetti's turn — play anywhere!</span>
+</div>
+
+<div id="meta-board"></div>
+
+<div id="controls">
+  <button class="btn" onclick="newGame()">🍴 New Game</button>
+</div>
+
+<div id="legend">
+  <strong>How to play:</strong>
+  Your move's position inside the small board sends your opponent to that same board on the big grid.
+  Win 3 small boards in a row to claim the whole trattoria! 🏆
+  If your opponent sends you to a finished board, you may play anywhere.
+</div>
+
+<!-- Win Modal -->
+<div id="modal-overlay">
+  <div id="modal">
+    <div class="trophy" id="modal-trophy"></div>
+    <h2 id="modal-title"></h2>
+    <p id="modal-body"></p>
+    <button class="btn" onclick="newGame()">🍴 Play Again</button>
+  </div>
+</div>
+
+<script>
+  // ─── PASTA PIECES ───────────────────────────────────────────────
+  const PASTA = {
+    p1: { emoji: '🍝', name: 'Spaghetti', won: '🍝' },
+    p2: { emoji: '🍕', name: 'Pizza',     won: '🍕' },
+  };
+
+  // ─── STATE ──────────────────────────────────────────────────────
+  let metaBoard;       // 3×3 array of small board winners: null | 'p1' | 'p2' | 'draw'
+  let cells;           // cells[bi][ci] = null | 'p1' | 'p2'
+  let currentPlayer;   // 'p1' | 'p2'
+  let forcedBoard;     // null (play anywhere) or index 0-8
+  let gameOver;
+
+  // ─── WIN LINES ──────────────────────────────────────────────────
+  const WIN_LINES = [
+    [0,1,2],[3,4,5],[6,7,8],  // rows
+    [0,3,6],[1,4,7],[2,5,8],  // cols
+    [0,4,8],[2,4,6],           // diagonals
+  ];
+
+  function checkWinner(arr) {
+    for (const [a,b,c] of WIN_LINES) {
+      if (arr[a] && arr[a] === arr[b] && arr[a] === arr[c]) return arr[a];
+    }
+    return null;
+  }
+
+  function boardFull(bi) {
+    return cells[bi].every(c => c !== null);
+  }
+
+  function boardPlayable(bi) {
+    return metaBoard[bi] === null && !boardFull(bi);
+  }
+
+  // ─── INIT ────────────────────────────────────────────────────────
+  function newGame() {
+    metaBoard     = Array(9).fill(null);
+    cells         = Array.from({length: 9}, () => Array(9).fill(null));
+    currentPlayer = 'p1';
+    forcedBoard   = null;
+    gameOver      = false;
+    document.getElementById('modal-overlay').classList.remove('show');
+    render();
+    updateStatus();
+  }
+
+  // ─── MOVE ────────────────────────────────────────────────────────
+  function handleMove(bi, ci) {
+    if (gameOver) return;
+    if (cells[bi][ci] !== null) return;
+    if (metaBoard[bi] !== null || boardFull(bi)) return;
+    if (forcedBoard !== null && bi !== forcedBoard) return;
+
+    // Place piece
+    cells[bi][ci] = currentPlayer;
+
+    // Check small board win
+    const smallWinner = checkWinner(cells[bi]);
+    if (smallWinner) {
+      metaBoard[bi] = smallWinner;
+    } else if (boardFull(bi)) {
+      metaBoard[bi] = 'draw';
+    }
+
+    // Check meta win
+    const metaWinner = checkWinner(metaBoard);
+    if (metaWinner) {
+      gameOver = true;
+      render();
+      showWinner(metaWinner);
+      return;
+    }
+
+    // Check overall draw
+    if (metaBoard.every(v => v !== null)) {
+      gameOver = true;
+      render();
+      showDraw();
+      return;
+    }
+
+    // Determine next forced board
+    forcedBoard = boardPlayable(ci) ? ci : null;
+
+    // Switch player
+    currentPlayer = currentPlayer === 'p1' ? 'p2' : 'p1';
+
+    render();
+    updateStatus();
+  }
+
+  // ─── RENDER ──────────────────────────────────────────────────────
+  function render() {
+    const meta = document.getElementById('meta-board');
+    meta.innerHTML = '';
+
+    for (let bi = 0; bi < 9; bi++) {
+      const sb = document.createElement('div');
+      sb.className = 'small-board';
+
+      const isActive = !gameOver && metaBoard[bi] === null && !boardFull(bi) &&
+                       (forcedBoard === null || forcedBoard === bi);
+
+      if (isActive)           sb.classList.add('active-board');
+      if (metaBoard[bi] === 'p1')   sb.classList.add('won-p1');
+      if (metaBoard[bi] === 'p2')   sb.classList.add('won-p2');
+      if (metaBoard[bi] === 'draw') sb.classList.add('drawn');
+
+      // 9 cells
+      for (let ci = 0; ci < 9; ci++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+
+        const val = cells[bi][ci];
+        if (val) {
+          cell.classList.add('taken', val);
+          cell.textContent = PASTA[val].emoji;
+        } else if (!isActive || metaBoard[bi] !== null) {
+          cell.classList.add('locked');
+        }
+
+        if (!val && isActive) {
+          cell.addEventListener('click', () => handleMove(bi, ci));
+        }
+
+        sb.appendChild(cell);
+      }
+
+      // Won overlay
+      if (metaBoard[bi] !== null) {
+        const ov = document.createElement('div');
+        ov.className = 'board-won-overlay';
+        if      (metaBoard[bi] === 'p1')   ov.textContent = PASTA.p1.won;
+        else if (metaBoard[bi] === 'p2')   ov.textContent = PASTA.p2.won;
+        else                                ov.textContent = '🤝';
+        sb.appendChild(ov);
+      }
+
+      meta.appendChild(sb);
+    }
+
+    // Update player badges
+    document.getElementById('badge-p1').classList.toggle('active', !gameOver && currentPlayer === 'p1');
+    document.getElementById('badge-p2').classList.toggle('active', !gameOver && currentPlayer === 'p2');
+  }
+
+  // ─── STATUS ──────────────────────────────────────────────────────
+  function updateStatus() {
+    const p = PASTA[currentPlayer];
+    document.getElementById('status-piece').textContent = p.emoji;
+    if (forcedBoard !== null) {
+      document.getElementById('status-text').textContent =
+        `${p.name}'s turn — must play in board ${forcedBoard + 1}`;
+    } else {
+      document.getElementById('status-text').textContent =
+        `${p.name}'s turn — play in any open board!`;
+    }
+  }
+
+  // ─── MODALS ──────────────────────────────────────────────────────
+  function showWinner(player) {
+    const p = PASTA[player];
+    document.getElementById('modal-trophy').textContent = '🏆';
+    document.getElementById('modal-title').textContent  = `${p.name} wins!`;
+    document.getElementById('modal-body').textContent   =
+      `The trattoria belongs to ${p.emoji}. Magnifico!`;
+    document.getElementById('modal-overlay').classList.add('show');
+    document.getElementById('status-piece').textContent = p.emoji;
+    document.getElementById('status-text').textContent  = `${p.name} wins the trattoria! 🏆`;
+    document.getElementById('badge-p1').classList.remove('active');
+    document.getElementById('badge-p2').classList.remove('active');
+  }
+
+  function showDraw() {
+    document.getElementById('modal-trophy').textContent = '🤝';
+    document.getElementById('modal-title').textContent  = 'It\'s a Draw!';
+    document.getElementById('modal-body').textContent   =
+      'The trattoria is shared — everybody eats tonight!';
+    document.getElementById('modal-overlay').classList.add('show');
+    document.getElementById('status-piece').textContent = '🤝';
+    document.getElementById('status-text').textContent  = 'Draw — everybody eats tonight!';
+    document.getElementById('badge-p1').classList.remove('active');
+    document.getElementById('badge-p2').classList.remove('active');
+  }
+
+  // ─── START ───────────────────────────────────────────────────────
+  newGame();
+</script>
+</body>
+</html>
